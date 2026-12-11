@@ -81,22 +81,32 @@ class InventoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             watched_catalog(self.db)
 
-    def test_csfd_backfill_requires_complete_ratings_mirror(self):
+    def test_csfd_backfill_includes_unrated_films_from_complete_ratings_run(self):
         with closing(sqlite3.connect(self.db)) as c, c:
             c.executescript("""
                 ALTER TABLE user_movies ADD COLUMN my_rating REAL;
+                ALTER TABLE external_ids ADD COLUMN last_synced_at TEXT;
                 UPDATE user_movies SET my_rating=4 WHERE movie_id=1;
-                INSERT INTO external_ids VALUES (1,'csfd','11'),(2,'csfd','22');
-                INSERT INTO movies VALUES (3,'Non-CSFD',2022);
-                INSERT INTO user_movies VALUES (3,1,4);
+                UPDATE user_movies SET watched=1 WHERE movie_id=2;
+                INSERT INTO movies VALUES (3,'Non-CSFD',2022),(4,'Older watch',2020),(5,'To watch',2019);
+                INSERT INTO user_movies VALUES (3,1,4),(4,1,NULL),(5,0,NULL);
+                INSERT INTO external_ids VALUES
+                    (1,'csfd','11','2026-01-01 10:00:00'),
+                    (2,'csfd','22','2026-01-01 10:01:00'),
+                    (3,'imdb','tt2345678','2026-01-01 10:00:30'),
+                    (4,'csfd','44','2025-12-01 10:00:00'),
+                    (5,'csfd','55','2026-01-01 10:00:30');
                 CREATE TABLE sync_runs(id INTEGER PRIMARY KEY, source TEXT, status TEXT,
-                    finished_at TEXT, items_seen INTEGER, items_added INTEGER, items_updated INTEGER);
-                INSERT INTO sync_runs VALUES (1,'csfd_ratings','success','2026-01-01',1,1,0);
+                    started_at TEXT, finished_at TEXT, items_seen INTEGER, items_added INTEGER, items_updated INTEGER);
+                INSERT INTO sync_runs VALUES
+                    (1,'csfd_ratings','success','2026-01-01 10:00:00','2026-01-01 10:01:00',2,1,1);
             """)
-        self.assertEqual(csfd_ratings_catalog(self.db),
-                         ("2026-01-01", [(1, "Fixture", 2024, "11", "123", "tt1234567")]))
+        self.assertEqual(csfd_ratings_catalog(self.db), ("2026-01-01 10:01:00", [
+            (1, "Fixture", 2024, "11", "123", "tt1234567"),
+            (2, "Untouched", 2023, "22", None, None),
+        ]))
         with closing(sqlite3.connect(self.db)) as c, c:
-            c.execute("UPDATE sync_runs SET items_seen=2")
+            c.execute("UPDATE sync_runs SET items_seen=3, items_updated=2")
         with self.assertRaisesRegex(ValueError, "csfd_ratings_mirror_mismatch"):
             csfd_ratings_catalog(self.db)
 
