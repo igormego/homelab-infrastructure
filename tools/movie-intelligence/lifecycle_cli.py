@@ -61,27 +61,29 @@ def csfd_ratings_catalog(db_path):
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
         run = db.execute("""
-          SELECT status, finished_at, items_seen, items_added, items_updated
+          SELECT status, started_at, finished_at, items_seen, items_added, items_updated
           FROM sync_runs WHERE source='csfd_ratings' ORDER BY id DESC LIMIT 1
         """).fetchone()
+        if not run or run[0] != "success" or not run[1] or not run[2] or run[1] > run[2] or any(
+            type(value) is not int or value < 0 for value in run[3:]
+        ):
+            raise ValueError("csfd_sync_unverified")
+        # The sync marks every returned film watched, including null ratings.
+        # Its CSFD identity timestamps identify the cohort processed by this run.
         rows = db.execute("""
           SELECT m.id,m.title,m.year,c.external_id,t.external_id,i.external_id
           FROM user_movies u JOIN movies m ON m.id=u.movie_id
           JOIN external_ids c ON c.movie_id=m.id AND c.source='csfd'
           LEFT JOIN external_ids t ON t.movie_id=m.id AND t.source='tmdb'
           LEFT JOIN external_ids i ON i.movie_id=m.id AND i.source='imdb'
-          WHERE u.watched=1 AND u.my_rating IS NOT NULL
+          WHERE u.watched=1 AND c.last_synced_at BETWEEN ? AND ?
           ORDER BY m.id LIMIT ?
-        """, (MAX_RECORDS + 1,)).fetchall()
-        if not run or run[0] != "success" or not run[1] or any(
-            type(value) is not int or value < 0 for value in run[2:]
-        ):
-            raise ValueError("csfd_sync_unverified")
-        if len(rows) > MAX_RECORDS or run[2] != len(rows) or run[3] + run[4] != len(rows):
+        """, (run[1], run[2], MAX_RECORDS + 1)).fetchall()
+        if len(rows) > MAX_RECORDS or run[3] != len(rows) or run[4] + run[5] != len(rows):
             raise ValueError("csfd_ratings_mirror_mismatch")
         if len({row[0] for row in rows}) != len(rows) or len({row[3] for row in rows}) != len(rows):
             raise ValueError("csfd_ratings_mirror_ambiguous")
-        return run[1], rows
+        return run[2], rows
     finally:
         db.close()
 
