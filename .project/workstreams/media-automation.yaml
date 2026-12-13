@@ -10,6 +10,16 @@ project:
 status: "active"
 phase: "kometa-phase2a-movies-discovery-accepted"
 
+plex_home:
+  status: "Owner Home rows live verified"
+  verified_on: "2026-12-13"
+  implementation: "PR #72 merged dc64ed714f8b9d71ffa1efdec3d30181e46db4f3. Nineteen tests passed in the existing pinned Kometa image. The daily scheduler is unchanged. The live bounded Movies run exited zero and Plex returned all eight requested rows."
+  owner_rows: "Trending Now, Studio Spotlight, Genre Spotlight, Director Spotlight, Actor Spotlight, Seasonal Spotlight, Staré filmy, and Watched. Trending is first among movie recommendations and its position is reapplied by Kometa."
+  smart_collections: "Staré filmy matched exactly 15 Movies entries dated through 1989. Watched matched the 3 historical Watched archive items with the technical proof of concept excluded. Both native smart collections are published to owner Home."
+  tv: "Owner TV recommendations are disabled and existing shared visibility was preserved. The native Continue Watching row included episodes only while the TV source participated in the tested Home request. Device sidebar source pins govern the client view."
+  runtime: "Recovered one verified exited one-shot Kometa job and retained its logs privately. The successful manual run, installed generator and existing cron entry are verified. The next unattended firing of the revised generator remains to be observed."
+  handoff: "tools/kometa/README.md documents current rows, rotation, device behavior, rollback and the ordinary ChatGPT boundary."
+
 kometa_phase2a:
   status: "Verified"
   verified_on: "2026-10-16"
@@ -125,7 +135,7 @@ my_cinema_retention_policy:
   first_historical_batch: "Verified 2026-12-12. The two-film batch used a reviewed digest from the existing selector and fresh per-film checks. Both archive receipts, posters, synthetic file accessibility, and watch histories verified. Watched grew from two to four entries. Movies and existing archive items were preserved. Both entries have zero Seerr requests and unavailable real media status."
   archive_execution: "Prepare and verify the pinned networkless renderer output before reserving an archive receipt. A renderer timeout then leaves the archive and receipts untouched. Preserve the private payload link and append-only evidence on exact placeholder retirement."
   next_action: "Review another exact capped archive batch before scaling to the complete eligible history. Accept the archive presentation, protected owner request UI and any future lifecycle rearm separately."
-  blocker: "Publishing a custom Watched row to Plex Home requires a Plex Pass. Native Samsung redownload and the private companion UI write route remain open. Maintainerr guard feasibility and automated lifecycle rearm are separate acceptance steps."
+  blocker: "The Watched row is published to owner Home with Plex Pass active. Native Samsung redownload and the private companion UI write route remain open. Maintainerr guard feasibility and automated lifecycle rearm are separate acceptance steps."
 
 my_cinema_ui_and_lifecycle_source:
   status: "Source merged; temporary loopback GET verified on the Homelab"
