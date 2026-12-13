@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from urllib.parse import urlencode
 import urllib.request
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
@@ -24,7 +25,8 @@ GENRES = ['Crime', 'Horror', 'Science Fiction', 'Thriller', 'Drama', 'Comedy']
 TITLES = ['Newly Released', 'Trending Now', 'Movie of the Day',
           'Director Spotlight', 'Genre Spotlight', 'Studio Spotlight',
           'Actor Spotlight', 'Seasonal Spotlight']
-HOME_TITLES = set(TITLES) - {'Newly Released', 'Movie of the Day'}
+HOME_ORDER = ('Trending Now', 'Studio Spotlight', 'Genre Spotlight', 'Director Spotlight',
+              'Actor Spotlight', 'Seasonal Spotlight', 'Staré filmy')
 SEASONS = (
     ('Winter', (12, 1, 2)), ('Spring', (3, 4, 5)),
     ('Summer', (6, 7, 8)), ('Autumn', (9, 10, 11)),
@@ -162,7 +164,7 @@ def build(movies, today, previous):
                            'sync_mode': 'sync', 'delete_below_minimum': title == 'Trending Now',
                            'delete_not_scheduled': False,
                            'label': ['Kometa', 'Kometa v2']})
-        if title in HOME_TITLES:
+        if title in HOME_ORDER:
             definition['visible_home'] = True
     state = {'movie': {'day': today.isoformat(), 'identity': motd['identity'], 'title': motd['title']},
              'director': {'week': director_week, 'name': director},
@@ -173,18 +175,55 @@ def build(movies, today, previous):
     return {'collections': definitions}, state
 
 
-def read_movies(config):
-    def get(path):
-        request = urllib.request.Request(config['plex']['url'].rstrip('/') + path,
-                                         headers={'X-Plex-Token': config['plex']['token']})
-        with urllib.request.urlopen(request, timeout=30) as response:
+def plex_request(config, path, method='GET'):
+    url = config['plex']['url'].rstrip('/') + path
+    request = urllib.request.Request(url, method=method)
+    request.add_unredirected_header('X-Plex-Token', config['plex']['token'])
+    with urllib.request.urlopen(request, timeout=30) as response:
+        if response.geturl() != url:
+            raise ValueError('Unexpected Plex redirect')
+        if method == 'GET':
             return ET.fromstring(response.read())
-    libraries = [x for x in get('/library/sections')
+
+
+def movie_section(config):
+    libraries = [x.get('key') for x in plex_request(config, '/library/sections')
                  if x.get('title') == 'Movies' and x.get('type') == 'movie']
-    if len(libraries) != 1:
+    if len(libraries) != 1 or not libraries[0] or not libraries[0].isdecimal():
         raise ValueError('Expected exactly one Movies movie library')
+    return libraries[0]
+
+
+def order_home(config):
+    if plex_request(config, '/').get('myPlexSubscription') not in ('1', 'true'):
+        return
+    section = movie_section(config)
+    base = '/hubs/sections/' + section + '/manage'
+    rows = plex_request(config, base).findall('Hub')
+    prefix = 'custom.collection.' + section + '.'
+    own = {}
+    for row in rows:
+        title = row.get('title')
+        if title not in HOME_ORDER or row.get('promotedToOwnHome') not in ('1', 'true'):
+            continue
+        identifier = row.get('identifier', '')
+        if title in own or not identifier.startswith(prefix) or not identifier[len(prefix):].isdecimal():
+            raise ValueError('Ambiguous managed Plex collection')
+        own[title] = identifier
+    ordered = [own[title] for title in HOME_ORDER if title in own]
+    if [row.get('identifier') for row in rows[:len(ordered)]] == ordered:
+        return
+    after = ''
+    for identifier in ordered:
+        params = '?' + urlencode({'after': after}) if after else ''
+        plex_request(config, base + '/' + identifier + '/move' + params, 'PUT')
+        after = identifier
+
+
+def read_movies(config):
+    section = movie_section(config)
     result = []
-    for m in get('/library/sections/' + libraries[0].get('key') + '/all?type=1&includeGuids=1'):
+    for m in plex_request(config, '/library/sections/' + section + '/all?type=1&includeGuids=1'):
         guids = [g.get('id') for g in m.findall('Guid')]
         identity = next((g for g in guids if g.startswith('imdb://')), m.get('guid'))
         if not identity:
@@ -244,6 +283,11 @@ def main():
         log = (ROOT / 'logs' / 'meta.log').read_text(errors='replace')
         if '[ERROR]' in log:
             print('Kometa reported errors; inspect the private log', flush=True)
+            return 1
+        try:
+            order_home(config)
+        except Exception as error:
+            print('Plex Home ordering failed safely: ' + type(error).__name__, flush=True)
             return 1
     return 0
 

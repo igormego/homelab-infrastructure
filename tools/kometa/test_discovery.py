@@ -1,8 +1,10 @@
 """Pure rotation/definition tests; no network, Plex or private configuration."""
 from datetime import date, timedelta
 import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
-from discovery import build, choose_movie, choose_spotlight, daily_group, eligible_movies, season_group, EPOCH
+from discovery import build, choose_movie, choose_spotlight, daily_group, eligible_movies, order_home, season_group, EPOCH
 
 
 def movie(key, director='Martin Scorsese', genre='Crime'):
@@ -88,6 +90,31 @@ class DiscoveryTests(unittest.TestCase):
         day = date(2026, 12, 13)
         self.assertEqual(season_group([regular, holiday], day), ('Christmas', [holiday]))
         self.assertEqual(season_group([regular], day), ('Winter releases', [regular]))
+
+    def test_order_home_only_moves_owned_discovery_rows(self):
+        def read(config, path, method='GET'):
+            if method == 'PUT':
+                moved.append(path)
+                return
+            return ET.fromstring(records[path])
+
+        moved = []
+        records = {
+            '/': '<MediaContainer myPlexSubscription="1"/>',
+            '/library/sections': '<MediaContainer><Directory key="1" type="movie" title="Movies"/></MediaContainer>',
+            '/hubs/sections/1/manage': """<MediaContainer>
+                <Hub title="Recently Added Movies" identifier="movie.recentlyadded" promotedToOwnHome="1"/>
+                <Hub title="Studio Spotlight" identifier="custom.collection.1.30" promotedToOwnHome="1"/>
+                <Hub title="Trending Now" identifier="custom.collection.1.20" promotedToOwnHome="1"/>
+                <Hub title="Actor Spotlight" identifier="custom.collection.1.50" promotedToOwnHome="0"/>
+                </MediaContainer>""",
+        }
+        with patch('discovery.plex_request', side_effect=read):
+            order_home({})
+        self.assertEqual(moved, [
+            '/hubs/sections/1/manage/custom.collection.1.20/move',
+            '/hubs/sections/1/manage/custom.collection.1.30/move?after=custom.collection.1.20',
+        ])
 
     def test_does_not_weaken_minimum_or_include_unreleased(self):
         movies = [movie(1), movie(2)]
