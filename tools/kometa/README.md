@@ -27,6 +27,15 @@ imports are tracked separately. The collection automatically includes future
 eligible entries after they are added to the archive library. Its exact-title
 Zodiac exclusion represents the existing technical placeholder.
 
+**Pozreté z Movies** is the last smart collection under **Movies → Collections**.
+Its filter uses the current viewer's native Plex watched flag. Completed playback
+according to the owner's Plex settings and manual **Mark as Watched** both make a
+movie eligible. It uses the original Movies entry and does not change it.
+Plex returned only the Movies member in a temporary cross-library collection
+test, so the historical Watched row remains last on Home. Keep archive
+placeholders in the Seerr-excluded archive library. See
+[Plex watch state](https://support.plex.tv/articles/201018487-mark-as-watched-or-unwatched/).
+
 On each device, pin **Movies** above **Watched — Test**. Unpin **TV Shows** if
 episodes should also disappear from that device's Continue Watching and On
 Deck. The server's owner TV recommendations are disabled. The live Home API
