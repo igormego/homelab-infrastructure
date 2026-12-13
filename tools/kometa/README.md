@@ -1,10 +1,73 @@
 # Kometa Movies discovery
 
-Phase 2A is live-accepted on 2026-10-14 using pinned Kometa 2.4.8. Ordinary
-collections work without Plex Pass. Home/Recommended promotion is outside this
-milestone and was not retested. No TV definitions or overlays run.
+## Plex Home and ChatGPT handoff
 
-## Collection policy
+The owner Home layout was verified against the live Plex server on 2026-12-13
+with Plex Pass active. The server returned the following rows in order after
+the built-in Continue Watching and On Deck area. Existing native movie rows
+appear after the seven curated Movies rows. Watched is the single promoted row
+from its own library.
+
+| Row | Source and refresh | Verified collection count |
+| --- | --- | ---: |
+| Trending Now | Kometa TMDb weekly trending list intersected with Movies | 9 |
+| Studio Spotlight | Daily deterministic draw from studios with at least two released library movies | 3 |
+| Genre Spotlight | Weekly shuffled curated genre pool, minimum five movies, Thursday boundary | 38 |
+| Director Spotlight | Weekly shuffled curated director pool, minimum three movies, Monday boundary | 4 |
+| Actor Spotlight | Daily deterministic draw from actors with at least three released movies and top-five billing | 5 |
+| Seasonal Spotlight | Christmas matches in December, horror in October, otherwise locally available releases from the current season | 1 |
+| Staré filmy | Plex smart collection over Movies with release year no later than 1989 | 15 |
+| Watched | Plex smart collection over Watched — Test, excluding the existing technical Zodiac proof of concept | 3 |
+
+The Plex Home API can cap visible media cards below the full collection count.
+The complete collection opens from the row. The three historical Watched entries
+are the accepted pilot and first archive batch described in
+[My Cinema #46](https://github.com/igormego/homelab-infrastructure/issues/46); the remaining historical eligibility and
+imports are tracked separately. The collection automatically includes future
+eligible entries after they are added to the archive library. Its exact-title
+Zodiac exclusion represents the existing technical placeholder.
+
+On each device, pin **Movies** above **Watched — Test**. Unpin **TV Shows** if
+episodes should also disappear from that device's Continue Watching and On
+Deck. The server's owner TV recommendations are disabled. The live Home API
+returned movies only in Continue Watching when given Movies and Watched
+sources, and returned episodes when the TV source was also supplied. Pinning
+and source order are device settings. See
+[Plex big-screen customization](https://support.plex.tv/articles/customizing-the-apps/)
+and [collection publishing](https://support.plex.tv/articles/publishing-collections/).
+
+### Questions from ordinary ChatGPT
+
+- Read [AGENTS.md](../../AGENTS.md) and the canonical
+  [Media Automation state](../../.project/workstreams/media-automation.yaml)
+  before suggesting changes. Use this table for the last verified Home
+  settings. A current lineup requires an authorized live read.
+- The GitHub connector can read these records. The existing
+  `local-homelab-admin` operator is the route for live Plex configuration.
+  Read the owner recommendation and promoted-hub views with the exact Movies
+  and Watched sections when verifying live changes. Owner Home visibility is
+  independent of Recommended and Shared Home flags.
+- Change the six rotating collection definitions in
+  [discovery.py](discovery.py), keeping the existing Movies-only Kometa runner.
+  The script restores the requested relative order of promoted Movies hubs
+  after each successful run. If Trending Now has fewer than three local
+  matches, its established minimum applies and the row temporarily disappears.
+- **Staré filmy** and **Watched** are Plex smart collections configured on the
+  server. Their published owner Home visibility is separate from the Kometa
+  definitions. Publishing Watched supplies the browsing row. The owner
+  **Stiahnuť znova** action remains tracked in My Cinema #46.
+- The private pre-change Home recommendation snapshot and Kometa source and
+  generated-file snapshots are retained on the host. For rollback, restore
+  only the affected owner flags and prior row positions. Restore the verified
+  previous Kometa source under the existing lock if reverting the generator.
+  Keep collection membership, shared visibility and media lifecycle policies
+  outside the rollback.
+- If the runner refuses overlap, identify the exact named job before retrying.
+  The 2026-12-13 recovery preserved private logs and cleared one verified exited
+  Compose Kometa job from the same pinned image. A running or unverified job
+  requires reconciliation first.
+
+## Historical Phase 2A collection policy
 
 | Sort title | Collection | Rule | Accepted members |
 | --- | --- | --- | ---: |
@@ -21,6 +84,8 @@ retain their `!150_` titles, membership and metadata. No separators are added.
 ## Rotation rules
 
 Calendar boundaries use Europe/Bratislava; changes apply at the next daily run.
+The rules below record the original Phase 2A rollout. The Plex Home layout
+above documents subsequent rotation changes.
 There is no account-specific watched filtering.
 
 - **Movie:** choose the lowest SHA-256 of `YYYY-MM-DD|stable identity`. Identity
@@ -58,7 +123,7 @@ then atomically generates `movies-v2.generated.yml` (JSON-compatible YAML) and
 `movies-v2.rotation.json`. Neither contains credentials; both are mode 0600 and
 owned by the existing config owner.
 
-Kometa executes only Movies / `movies-v2.generated` / the five named collections,
+Kometa executes only Movies / `movies-v2.generated` / the configured discovery collections,
 with `--collections-only`. Existing basic/director entries remain untouched but
 are excluded from this bounded run. Newly Released is updated in place by name.
 The only private config change is the new file reference:
@@ -150,13 +215,10 @@ files must never enter Git. Disable only the matching cron entry if needed.
 Retain generated files/logs until retirement is explicitly decided. Restoring the
 runner does not delete the four new collections; removal needs a separate decision.
 
-Phase 1 established execution/promotion settings and found inactive Plex Pass.
-Phase 2A accepts ordinary collections independently of that optional feature.
-Runtime scheduling and rotation are accepted; the Trending correction is
-component-tested. Optionally confirm deletion on the next naturally below-minimum
-day and recovery afterward; do not manufacture a shortage. Gather feedback
-before separately scoping more Movies collections. Mood, Critically Acclaimed,
-Hidden Gems, Rediscover, Because You Watched, My Cinema and TV v2 remain deferred.
+Phase 1 found inactive Plex Pass at the time. The later Home rollout is
+recorded above. The Trending minimum continues to apply to local matches.
+Mood, Critically Acclaimed, Hidden Gems, Rediscover, Because You Watched and TV
+v2 remain deferred.
 
 References: [execution flags](https://kometa.wiki/en/latest/kometa/environmental/),
 [ordering](https://kometa.wiki/en/latest/kometa/guides/order/), and
